@@ -9,7 +9,7 @@ def build_model_handle():
 
 
 def build_client():
-    key = os.environ.get("ANTHROPIC_API_KEY")
+    key = os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_LINKED_KEY")
     client = anthropic.Anthropic(api_key=key)
     return client
 
@@ -35,6 +35,20 @@ def extract_and_remove_system_message(messages):
     return system_message, user_messages
 
 
+def extract_text_from_content(content_blocks) -> str:
+    """Extract and join text blocks from an Anthropic response, skipping non-text blocks."""
+    text_parts = []
+    for block in content_blocks or []:
+        block_type = getattr(block, "type", None)
+        block_text = getattr(block, "text", None)
+        if isinstance(block_text, str) and block_type in (None, "text"):
+            text_parts.append(block_text)
+    answer = "\n".join(text_parts).strip()
+    if not answer:
+        answer = "<non textual answer, not supported yet>"
+    return answer
+
+
 def ask_anthropic(messages, max_length):
     system_message, clean_messages = extract_and_remove_system_message(messages)
 
@@ -47,16 +61,4 @@ def ask_anthropic(messages, max_length):
         request_kwargs["system"] = system_message
 
     message = CLIENT.messages.create(**request_kwargs)
-    # answer = message.content
-    # print("answer", answer)
-
-    # The content is a list of TextBlock objects
-    text_blocks = message.content
-
-    # Extract text from the first TextBlock
-    if text_blocks and hasattr(text_blocks[0], 'text'):
-        answer = text_blocks[0].text
-    else:
-        answer = "<non textual answer, not supported yet>"  # or some default value
-
-    return answer
+    return extract_text_from_content(getattr(message, "content", None))
