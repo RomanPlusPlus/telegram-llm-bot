@@ -66,10 +66,11 @@ pip install -r requirements.txt
 - `utils/images.py` implements image resizing and base64 data URL encoding.
 
 ## Testing
-Run the unit tests with:
+Run the unit and live tests with:
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+- The live Anthropic test in `tests/test_anthropic_live.py` reads `ANTHROPIC_API_KEY` or `ANTHROPIC_LINKED_KEY` from `.env` (or your environment) and skips automatically if no key or `anthropic` package is available.
 
 ## Running
 Basic run:
