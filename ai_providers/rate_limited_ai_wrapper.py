@@ -5,11 +5,34 @@ from collections import deque
 
 from ai_providers.anthropic_ai_provider import ask_anthropic
 from ai_providers.open_ai_provider import ask_open_ai
+from config import ENABLED_PROVIDERS, is_provider_enabled
 
 MAX_CALLS_PER_PERIOD = 10000
 PERIOD_S = 60  # 1 min
 
-PROVIDER_FROM_ENV = os.environ["AI_PROVIDER"]
+
+def resolve_default_provider() -> str:
+    """Resolve and validate the default AI provider against ENABLED_PROVIDERS."""
+    if not ENABLED_PROVIDERS:
+        raise ValueError("ENABLED_PROVIDERS must contain at least one provider.")
+    env_provider = os.environ.get("AI_PROVIDER")
+    if env_provider:
+        normalized = env_provider.strip().lower()
+        if not is_provider_enabled(normalized):
+            raise ValueError(
+                f"AI_PROVIDER '{env_provider}' is disabled. Enabled providers: {ENABLED_PROVIDERS}"
+            )
+        resolved = normalized
+    elif len(ENABLED_PROVIDERS) == 1:
+        resolved = ENABLED_PROVIDERS[0].strip().lower()
+    else:
+        raise ValueError(
+            "AI_PROVIDER must be set when multiple providers are enabled."
+        )
+    return resolved
+
+
+PROVIDER_FROM_ENV = resolve_default_provider()
 
 
 class RateLimitExceededError(Exception):
@@ -54,15 +77,17 @@ def ask_gpt_multi_message(messages, max_length, user_defined_provider=None):
         if user_defined_provider is None:
             provider = PROVIDER_FROM_ENV
         else:
-            provider = user_defined_provider
+            provider = user_defined_provider.strip().lower()
         print(f"Using provider: {provider}")
 
-        if provider == "openai":
+        if not is_provider_enabled(provider):
+            answer = f"AI provider '{provider}' is disabled."
+        elif provider == "openai":
             answer = ask_open_ai(messages, max_length)
         elif provider == "anthropic":
             answer = ask_anthropic(messages, max_length)
         else:
-            answer = f"unknown AI provider: {PROVIDER_FROM_ENV}"
+            answer = f"unknown AI provider: {provider}"
 
         print(f"AI response: {answer}")
     except Exception as e:

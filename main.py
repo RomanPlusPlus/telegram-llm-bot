@@ -1,3 +1,4 @@
+# TODO: This module exceeds 300 lines, refactor it!
 import os
 from ai_providers.rate_limited_ai_wrapper import (
     PROVIDER_FROM_ENV,
@@ -15,7 +16,7 @@ from telegram.ext import (
 from PIL import Image
 import io
 from utils.images import openai_requirements_image_resize, encode_image_to_data_url
-from config import MAX_IMAGES_PER_MESSAGE
+from config import MAX_IMAGES_PER_MESSAGE, filter_enabled_provider_indicators
 
 """
 Note:
@@ -31,10 +32,12 @@ Some possible alternative strategies:
 """
 
 
-PROVIDER_INDICATORS = {  # the indicators are case-insensitive
+ALL_PROVIDER_INDICATORS = {  # the indicators are case-insensitive
     "openai": ["o:", "о:"],  # Russian and Latin
     "anthropic": ["a:", "а:", "c:", "с:"],  # Russian and Latin
 }  # if the user message starts with any of the indicators, use the provider
+
+PROVIDER_INDICATORS = filter_enabled_provider_indicators(ALL_PROVIDER_INDICATORS)
 
 SELECTED_PROVIDER = None
 
@@ -122,6 +125,20 @@ def update_provider_from_user_input(user_input):
     return switch7, report
 
 
+def strip_provider_prefix(user_input: str) -> str:
+    """Remove an enabled provider prefix from the start of user_input if present."""
+    cleaned_input = user_input
+    lowered = user_input.lower()
+    for indicators in PROVIDER_INDICATORS.values():
+        for indicator in indicators:
+            if lowered.startswith(indicator):
+                cleaned_input = user_input[len(indicator) :].strip()
+                break
+        if cleaned_input != user_input:
+            break
+    return cleaned_input
+
+
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     print("In the handle_message function...")
     user_id = update.effective_user.id
@@ -137,10 +154,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             await update.message.reply_text(report)
 
         # remove the provider indicator from the start of the message, but only from the start
-        for provider, indicators in PROVIDER_INDICATORS.items():
-            for indicator in indicators:
-                if user_input.lower().startswith(indicator):
-                    user_input = user_input[len(indicator) :].strip()
+        user_input = strip_provider_prefix(user_input)
 
         if user_id in MESSAGES_BY_USER:
             MESSAGES_BY_USER[user_id].append(
