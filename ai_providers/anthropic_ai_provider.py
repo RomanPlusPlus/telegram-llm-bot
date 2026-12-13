@@ -1,5 +1,6 @@
 import os
 import anthropic
+from config import is_provider_enabled
 
 
 def build_model_handle():
@@ -13,7 +14,7 @@ def build_client():
     return client
 
 
-if os.environ["AI_PROVIDER"] == "anthropic":
+if is_provider_enabled("anthropic"):
     MODEL = build_model_handle()
     CLIENT = build_client()
     print(f"Loaded Anthropic model: {MODEL}")
@@ -37,12 +38,15 @@ def extract_and_remove_system_message(messages):
 def ask_anthropic(messages, max_length):
     system_message, clean_messages = extract_and_remove_system_message(messages)
 
-    message = CLIENT.messages.create(
-        model=MODEL,
-        system=system_message,
-        max_tokens=max_length,
-        messages=clean_messages
-    )
+    request_kwargs = {
+        "model": MODEL,
+        "max_tokens": max_length,
+        "messages": clean_messages,
+    }
+    if system_message is not None:
+        request_kwargs["system"] = system_message
+
+    message = CLIENT.messages.create(**request_kwargs)
     # answer = message.content
     # print("answer", answer)
 

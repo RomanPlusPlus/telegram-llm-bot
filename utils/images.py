@@ -40,7 +40,7 @@ def openai_requirements_image_resize(img: Image.Image) -> Image.Image:
     new_width = min(width, new_width)
     new_height = min(height, new_height)
 
-    return img.resize((new_width, new_height), Image.LANCZOS)
+    return img.resize((new_width, new_height), Image.Resampling.LANCZOS)
 
 
 def encode_image_to_data_url(img: Image.Image, fmt: str = "JPEG") -> str:

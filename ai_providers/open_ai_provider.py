@@ -1,5 +1,6 @@
 import os
 from openai import OpenAI  # pip install openai
+from config import is_provider_enabled
 
 MODEL_CLASSES = ["o1", "4o", "gpt-4.1", "gpt-5", "gpt-5-chat"]
 
@@ -24,14 +25,14 @@ def build_model_handle():
     return handle
 
 
-# if os.environ["AI_PROVIDER"] == "openai":
-MODEL = build_model_handle()
-CLIENT = build_client()
-print(f"Loaded OpenAI model: {MODEL}")
-print(f"Loaded OpenAI client: {CLIENT}")
-# else:
-#    MODEL = None
-#    CLIENT = None
+if is_provider_enabled("openai"):
+    MODEL = build_model_handle()
+    CLIENT = build_client()
+    print(f"Loaded OpenAI model: {MODEL}")
+    print(f"Loaded OpenAI client: {CLIENT}")
+else:
+    MODEL = None
+    CLIENT = None
 
 
 def identify_model_class(model):
