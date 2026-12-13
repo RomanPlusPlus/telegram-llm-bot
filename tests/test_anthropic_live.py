@@ -85,6 +85,50 @@ class AnthropicLiveTests(unittest.TestCase):
         self.assertNotEqual(answer, "<non textual answer, not supported yet>")
         self.assertFalse(answer.startswith("Error while sending to AI provider:"), msg=answer)
 
+    def test_live_anthropic_handles_sample_image(self):
+        real_anthropic = _ensure_real_anthropic_sdk()
+        if real_anthropic is None:
+            self.skipTest("anthropic package is not installed in the active Python environment")
+        if not os.environ.get("ANTHROPIC_API_KEY"):
+            self.skipTest("ANTHROPIC_API_KEY / ANTHROPIC_LINKED_KEY not set (add .env to run live test)")
+
+        from PIL import Image
+        import config
+        import ai_providers.anthropic_ai_provider as anthropic_provider
+        import ai_providers.rate_limited_ai_wrapper as wrapper
+        from utils.images import encode_image_to_data_url, openai_requirements_image_resize
+
+        importlib.reload(config)
+        importlib.reload(anthropic_provider)
+        importlib.reload(wrapper)
+
+        sample_image_path = REPO_ROOT / "tests" / "mock_data" / "sample_input_image.png"
+        self.assertTrue(sample_image_path.is_file(), f"Missing sample image: {sample_image_path}")
+
+        with Image.open(sample_image_path) as img:
+            img_resized = openai_requirements_image_resize(img)
+            data_url = encode_image_to_data_url(img_resized, fmt="JPEG")
+
+        messages = [
+            {"role": "system", "content": "Reply briefly in one sentence."},
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": "Briefly describe what you see in this image."},
+                    {"type": "image_url", "image_url": {"url": data_url}},
+                ],
+            },
+        ]
+        answer = wrapper.ask_gpt_multi_message(
+            messages,
+            max_length=500,
+            user_defined_provider="anthropic",
+        )
+        self.assertIsInstance(answer, str)
+        self.assertTrue(len(answer.strip()) > 0)
+        self.assertNotEqual(answer, "<non textual answer, not supported yet>")
+        self.assertFalse(answer.startswith("Error while sending to AI provider:"), msg=answer)
+
 
 class AnthropicResponseParsingTests(unittest.TestCase):
     def setUp(self):
